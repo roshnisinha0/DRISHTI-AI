@@ -1,0 +1,22 @@
+{
+  "name": "drishti-ai",
+  "version": "1.0.0",
+  "description": "Drishti AI — Software-only assistive spatial awareness web application using YOLO object detection, monocular depth estimation, walking-step conversion, and voice-first Web Speech control.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node tests/run-tests.mjs"
+  },
+  "keywords": [
+    "accessibility",
+    "assistive-technology",
+    "yolo",
+    "monocular-depth",
+    "web-speech-api",
+    "transformers.js"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@huggingface/transformers": "^3.8.1"
+  }
+}

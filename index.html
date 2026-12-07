@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drishti AI — Software-Only Voice-First Spatial Assistant</title>
+  <link rel="stylesheet" href="/src/styles/main.css" />
+</head>
+<body>
+  <a class="skip-link" href="#primary-controls">Skip to primary controls</a>
+
+  <header class="app-header">
+    <div class="brand-row">
+      <div class="brand-title-group">
+        <span class="brand-badge" aria-hidden="true">DRISHTI AI</span>
+        <div>
+          <h1>Drishti AI</h1>
+          <p class="subtitle">100% Software-Based Spatial Awareness • YOLO + Monocular Depth + Walking Steps</p>
+        </div>
+      </div>
+      <div class="status-pills" aria-label="System capabilities">
+        <span id="pill-software" class="pill pill-info">Software-Only (No External Hardware)</span>
+        <span id="pill-model" class="pill pill-neutral" role="status">AI Models: Standby</span>
+        <span id="pill-voice" class="pill pill-neutral" role="status">Voice Control: Off</span>
+      </div>
+    </div>
+
+    <div class="safety-banner" role="region" aria-label="Important safety notice">
+      <strong>Safety Notice:</strong>
+      <span id="safety-disclaimer-text">
+        Drishti AI is a software-only assistive camera tool. AI object detection and monocular step estimates can be inaccurate or unavailable in poor lighting, glare, occlusion, or fast movement. It is NOT a replacement for a white cane, guide dog, or established mobility assistance.
+      </span>
+    </div>
+  </header>
+
+  <main class="layout-grid">
+    <!-- Primary Voice-First & Camera Controls -->
+    <section id="primary-controls" class="panel controls-hero" aria-label="Primary voice and camera controls">
+      <div class="hero-actions">
+        <button id="btn-toggle-camera" class="btn btn-primary btn-xl" type="button" aria-pressed="false">
+          <span class="btn-label">Start Camera &amp; AI Analysis</span>
+          <span class="btn-hint">Shortcut: Space • Voice: "Start"</span>
+        </button>
+
+        <button id="btn-toggle-voice" class="btn btn-voice btn-xl" type="button" aria-pressed="false">
+          <span class="btn-label">Enable Voice Commands</span>
+          <span class="btn-hint">Shortcut: V • Hands-free control</span>
+        </button>
+
+        <button id="btn-scan-now" class="btn btn-secondary btn-lg" type="button">
+          <span class="btn-label">Scan Ahead Now</span>
+          <span class="btn-hint">Shortcut: S • Voice: "What's ahead"</span>
+        </button>
+
+        <button id="btn-repeat" class="btn btn-secondary btn-lg" type="button">
+          <span class="btn-label">Repeat Last Alert</span>
+          <span class="btn-hint">Shortcut: R • Voice: "Repeat"</span>
+        </button>
+
+        <button id="btn-mute" class="btn btn-secondary btn-lg" type="button" aria-pressed="false">
+          <span class="btn-label">Mute Speech</span>
+          <span class="btn-hint">Shortcut: M • Voice: "Mute"</span>
+        </button>
+
+        <button id="btn-help" class="btn btn-secondary btn-lg" type="button">
+          <span class="btn-label">Speak Voice Commands</span>
+          <span class="btn-hint">Shortcut: H • Voice: "Help"</span>
+        </button>
+      </div>
+
+      <div class="voice-feedback-bar" aria-live="polite">
+        <span class="vf-label">Last Voice Input:</span>
+        <span id="voice-transcript" class="vf-value">Say "Start", "Scan", "Repeat", "Mute", or "Help" after enabling voice control.</span>
+      </div>
+    </section>
+
+    <!-- Live Camera Viewport + Bounding Box & Depth Overlay -->
+    <section class="panel viewport-panel" aria-label="Live camera detection view">
+      <div class="panel-header">
+        <h2>Live Camera &amp; Spatial Detection</h2>
+        <div class="viewport-header-actions">
+          <button id="btn-switch-camera" class="btn btn-sm" type="button">Switch Camera</button>
+          <label class="toggle-chip">
+            <input id="chk-depth-overlay" type="checkbox" />
+            <span>Depth Heatmap</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="camera-stage" id="camera-stage">
+        <video id="camera-video" autoplay playsinline muted aria-label="Built-in camera live feed"></video>
+        <canvas id="depth-canvas" aria-hidden="true"></canvas>
+        <canvas id="overlay-canvas" aria-hidden="true"></canvas>
+        <div id="camera-placeholder" class="camera-placeholder">
+          <p class="placeholder-title">Built-in Camera Standby</p>
+          <p class="placeholder-desc">
+            Press <strong>Start Camera &amp; AI Analysis</strong> (or <kbd>Space</kbd>) and allow browser camera permission.
+            All YOLO detection and monocular depth processing runs locally in software.
+          </p>
+        </div>
+      </div>
+
+      <div id="uncertainty-banner" class="uncertainty-banner hidden" role="alert">
+        <strong>Depth Uncertainty Warning:</strong>
+        <span id="uncertainty-banner-text"></span>
+      </div>
+
+      <div class="telemetry-strip" aria-label="Processing telemetry">
+        <div class="telemetry-item">
+          <span class="t-label">Backend</span>
+          <span id="tel-backend" class="t-value">—</span>
+        </div>
+        <div class="telemetry-item">
+          <span class="t-label">YOLO Latency</span>
+          <span id="tel-yolo" class="t-value">—</span>
+        </div>
+        <div class="telemetry-item">
+          <span class="t-label">Monocular Depth</span>
+          <span id="tel-depth" class="t-value">—</span>
+        </div>
+        <div class="telemetry-item">
+          <span class="t-label">Duplicates Skipped</span>
+          <span id="tel-skipped" class="t-value">0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Detected Objects & Spoken Announcements -->
+    <section class="panel detections-panel" aria-label="Detected objects and spoken alerts">
+      <div class="panel-header">
+        <h2>Detected Objects (Walking Steps Only)</h2>
+        <span id="detection-count-badge" class="badge">0 detected</span>
+      </div>
+
+      <div class="sr-only" aria-live="assertive" id="aria-urgent-live"></div>
+      <div class="sr-only" aria-live="polite" id="aria-polite-live"></div>
+
+      <ul id="detections-list" class="detections-list">
+        <li class="empty-state">No objects detected yet. Start the camera to begin continuous spatial analysis.</li>
+      </ul>
+
+      <div class="announcements-block">
+        <h3>Recent Spoken Announcements</h3>
+        <ul id="announcement-log" class="announcement-log">
+          <li class="empty-state">Spoken alerts will appear here in real time.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Stride Calibration, Speech & Bluetooth Audio Routing Settings -->
+    <section class="panel settings-panel" aria-label="Stride length, speech, and audio output settings">
+      <h2>Stride, Audio &amp; Analysis Settings</h2>
+
+      <div class="settings-group">
+        <h3>Configurable Average Stride Length</h3>
+        <p class="help-text">
+          All estimated proximity is expressed strictly as approximate walking steps using your configurable stride profile.
+        </p>
+
+        <div class="preset-row" role="group" aria-label="Stride length presets">
+          <button type="button" class="btn btn-preset" data-stride="short" aria-pressed="false">
+            Short / Cautious<br /><small>0.78× span</small>
+          </button>
+          <button type="button" class="btn btn-preset active" data-stride="average" aria-pressed="true">
+            Average Stride<br /><small>1.00× span</small>
+          </button>
+          <button type="button" class="btn btn-preset" data-stride="long" aria-pressed="false">
+            Long / Brisk<br /><small>1.24× span</small>
+          </button>
+        </div>
+
+        <label class="slider-field" for="slider-stride-mult">
+          <span>Stride Multiplier: <strong id="val-stride-mult">1.00×</strong></span>
+          <input id="slider-stride-mult" type="range" min="0.60" max="1.50" step="0.05" value="1.00" />
+        </label>
+
+        <div class="calibration-row">
+          <button id="btn-calibrate-3steps" class="btn btn-secondary btn-sm" type="button">
+            Calibrate Object Ahead as 3 Steps
+          </button>
+          <span id="calibration-status" class="help-text">Point camera at a clear object 3 walking steps ahead and click Calibrate (or say "Calibrate").</span>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <h3>Web Speech &amp; Bluetooth Earphone Routing</h3>
+        <p class="help-text">
+          Audio routes automatically through your phone or laptop's active audio output—including Bluetooth earphones paired in your device's system settings. No Web Bluetooth pairing is required.
+        </p>
+
+        <div class="audio-actions">
+          <button id="btn-test-audio" class="btn btn-secondary btn-sm" type="button">
+            Test Audio / Bluetooth Earphones
+          </button>
+        </div>
+
+        <label class="select-field" for="select-voice">
+          <span>Speech Voice</span>
+          <select id="select-voice">
+            <option value="">Default System Voice</option>
+          </select>
+        </label>
+
+        <label class="slider-field" for="slider-speech-rate">
+          <span>Speech Speed: <strong id="val-speech-rate">1.05×</strong></span>
+          <input id="slider-speech-rate" type="range" min="0.7" max="1.6" step="0.05" value="1.05" />
+        </label>
+
+        <label class="slider-field" for="slider-speech-volume">
+          <span>Speech Volume: <strong id="val-speech-volume">100%</strong></span>
+          <input id="slider-speech-volume" type="range" min="0" max="1" step="0.05" value="1" />
+        </label>
+      </div>
+
+      <div class="settings-group">
+        <h3>Continuous Analysis &amp; Deduplication</h3>
+        <label class="slider-field" for="slider-interval">
+          <span>Analysis Interval: <strong id="val-interval">1000 ms</strong></span>
+          <input id="slider-interval" type="range" min="500" max="2500" step="100" value="1000" />
+        </label>
+
+        <label class="slider-field" for="slider-cooldown">
+          <span>Repeat Cooldown: <strong id="val-cooldown">7 s</strong></span>
+          <input id="slider-cooldown" type="range" min="3" max="15" step="1" value="7" />
+        </label>
+
+        <label class="toggle-row">
+          <input id="chk-group-vehicles" type="checkbox" checked />
+          <span>Announce cars, buses, and trucks as "Vehicle"</span>
+        </label>
+
+        <label class="toggle-row">
+          <input id="chk-haptics" type="checkbox" checked />
+          <span>Vibrate device for very close obstacles ahead (1–2 steps)</span>
+        </label>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p>
+      Drishti AI runs entirely in your browser using built-in camera permissions, YOLO object detection, monocular depth estimation, and the Web Speech API. No external sensors or hardware devices are required. Not a substitute for a white cane, guide dog, or mobility training.
+    </p>
+  </footer>
+
+  <script type="module" src="/src/app.js"></script>
+</body>
+</html>
